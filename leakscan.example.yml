@@ -1,0 +1,56 @@
+# LeakScan configuration. Copy to leakscan.yml.
+#
+# The allowlist is for shared state that is deliberately shared. Every entry
+# needs a reason and an owner; entries can expire, and an expired entry warns
+# on every run so it cannot quietly become permanent.
+
+paths:
+  - app
+  - lib
+  - config
+
+exclude:
+  - vendor
+  - tmp
+  - log
+  - spec/fixtures
+
+# Report threshold. Findings below this are counted but not printed.
+min_severity: medium
+
+# Load-test matrix. These are the server models the bug depends on; running
+# only one of them is how the incident got missed.
+server_models:
+  - fibers_1_thread
+  - pooled_threads
+  - pooled_fibers
+  - job_workers
+
+concurrency: 8
+iterations: 4
+
+# Project-specific request accessors, in addition to the built-in list
+# (current_user, params, session, ...). A value from any of these is treated as
+# request-derived, which is what makes a sink critical.
+taint_names:
+  - current_policy
+  - member
+taint_prefixes:
+  - acting_
+taint_suffixes:
+  - _tenant
+
+allow:
+  # A frozen dictionary built at load time; the analyzer already exempts
+  # frozen literals, so this is only needed for exotic loading.
+  - file: "lib/medical/codes.rb"
+    name: "ICD10_INDEX"
+    reason: "immutable reference data, loaded once from a vendored YAML"
+    owner: "claims-platform"
+    expires: "2027-06-01"
+
+  # An object constant, not a data container.
+  - file: "config/initializers/reporting.rb"
+    name: "REPORTING_CLIENT"
+    reason: "stateless HTTP client"
+    owner: "claims-platform"
